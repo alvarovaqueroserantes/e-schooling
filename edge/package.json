@@ -1,0 +1,13 @@
+{
+  "name": "eschooling-edge",
+  "private": true,
+  "description": "Cloudflare edge for eSchooling: a Worker on workers.dev that routes to the stack on this PC through a Cloudflare Tunnel (Workers VPC).",
+  "scripts": {
+    "whoami": "wrangler whoami",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "wrangler": "4.131.1"
+  }
+}

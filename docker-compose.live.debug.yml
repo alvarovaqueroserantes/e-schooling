@@ -1,0 +1,48 @@
+# Loopback ports for a throwaway copy of the LIVE stack: the project
+# eschooling-livetest, with dummy secrets, as the stage 2D smoke test used.
+# Never part of a deploy, and never for eschooling-live.
+#
+# This file names its own project, so a command that uses it addresses
+# eschooling-livetest without -p. Do not add -p: it would beat the name below.
+# The volumes are named here too, so even a mistaken `-p eschooling-live` next to
+# this file points `down -v` at the throwaway volumes, never at LIVE's database
+# and data. (It would still stop LIVE's containers; a deploy brings them back.)
+#
+# From a worktree, in PowerShell:
+#
+#   $env:ESCHOOLING_LIVE_TAG = '<a tag built on this PC>'
+#   docker compose -f docker-compose.live.yml -f docker-compose.live.debug.yml --env-file <dummy env file> up -d surrealdb api worker bff plataforma
+#   docker compose -f docker-compose.live.yml -f docker-compose.live.debug.yml --env-file <dummy env file> down -v
+#
+# A compose command typed by hand skips what scripts/deploy-live.ps1 does, which
+# is setting the image tag and hiding this shell's variables, which compose would
+# otherwise prefer over the env file's. That is fine with dummy secrets, and why
+# this file is not for LIVE. To look at LIVE itself, use
+# `docker exec eschooling-live-bff-1 ...` (runbook 22).
+#
+# What it shows: http://127.0.0.1:15056/health answers from the BFF, and
+# http://127.0.0.1:13001/ serves the UI's pages. Signing in does not work: the UI
+# calls `/api/...` on its own origin, which only the edge Worker routes to the
+# BFF, and the BFF refuses requests without the edge secret anyway.
+#
+# `127.0.0.1` and never `0.0.0.0`: Docker Desktop's firewall rule admits inbound
+# traffic on Public networks. The ports differ from DEV's (3001, 5056), so both
+# stacks can run together. For another pair, set ESCHOOLING_LIVE_DEBUG_WEB_PORT
+# and ESCHOOLING_LIVE_DEBUG_BFF_PORT.
+
+name: eschooling-livetest
+
+services:
+  bff:
+    ports:
+      - "127.0.0.1:${ESCHOOLING_LIVE_DEBUG_BFF_PORT:-15056}:5056"
+
+  plataforma:
+    ports:
+      - "127.0.0.1:${ESCHOOLING_LIVE_DEBUG_WEB_PORT:-13001}:3001"
+
+volumes:
+  live-surreal:
+    name: eschooling-livetest_live-surreal
+  live-data:
+    name: eschooling-livetest_live-data

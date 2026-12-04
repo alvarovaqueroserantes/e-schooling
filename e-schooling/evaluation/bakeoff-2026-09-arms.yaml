@@ -1,0 +1,20 @@
+# Two more arms for the September 2026 bake-off (bakeoff-2026-09.yaml), run with
+#   evaluate_models.py run --eval-set e-schooling/evaluation/bakeoff-2026-09.yaml \
+#       --models-file e-schooling/evaluation/bakeoff-2026-09-arms.yaml
+#
+# Why, from the first pass:
+#   - gemma4 with thinking off was fast and kept the structure, but argued a
+#     debate about a claim the source states as a plain fact in 3 runs of 3, and
+#     left the minutes out of the family lesson. Thinking on tests whether that is
+#     the model or the setting.
+#   - gpt-oss at medium reasoning was the most reliable on strict formats and the
+#     slowest by far (a guide in 105 s against 40 s). Low tests whether the
+#     reliability survives a shorter reasoning budget.
+
+models:
+  - name: gemma4:26b-a4b-it-qat
+    label: gemma4-26b-a4b-on
+    params: {reasoning: "on"}
+  - name: gpt-oss:20b
+    label: gpt-oss-20b-low
+    params: {reasoning: "low"}

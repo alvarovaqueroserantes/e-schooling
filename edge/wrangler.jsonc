@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The public edge of the LIVE stack. This file is a template and stays one: the
+  // VPC service ids belong to the owner's Cloudflare account. For the LIVE Worker,
+  // copy it to `wrangler.live.jsonc` (gitignored), put in the two ids created by
+  // `wrangler vpc service create` against the tunnel `eschooling-live`, and pass
+  // `--config wrangler.live.jsonc` to every Wrangler command. README.md, "The LIVE
+  // Worker", has the steps. With the placeholders, `wrangler deploy` refuses this
+  // file.
+  "name": "eschooling",
+  "main": "src/index.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  // Preview URLs have their own Access switch; keep them off so nothing is
+  // reachable outside the one protected hostname.
+  "preview_urls": false,
+  // Workers Logs stays on, invocation logs do not: they store every request's
+  // URL, and a child's link (`/learn/<token>`) and a password-reset link
+  // (`/reset?t=<token>`) are URLs. The Worker never writes a log line itself, so
+  // what Workers Logs can still record is an uncaught exception.
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false }
+  },
+  "vpc_services": [
+    { "binding": "BFF", "service_id": "<vpc service id for the LIVE bff, port 5056>" },
+    { "binding": "WEB", "service_id": "<vpc service id for the LIVE plataforma, port 3001>" }
+  ]
+}

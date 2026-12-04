@@ -1,0 +1,188 @@
+.env
+prompts/patterns/user/
+/notebooks/
+data/
+.uploads/
+sqlite-db/
+surreal-data/
+# With an underscore, which is what the folder is really called. The pattern
+# above never covered it: what kept it out of git was `*.db` matching the name
+# `mydatabase.db`. Two hundred megabytes depending on what somebody decides to
+# call the database is not a piece of luck worth keeping.
+surreal_data/
+docker.env
+notebook_data/
+# Python-specific
+*.py[cod]
+__pycache__/
+*.so
+todo.md
+temp/
+google-credentials.json
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+/lib/
+/lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# IPython
+profile_default/
+ipython_config.py
+
+# Environments
+.env
+# And any copy of it, like .env.bak or .env.live: it carries the same secrets.
+.env.*
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# PyCharm
+.idea/
+
+# VS Code
+.vscode/
+
+# Spyder project settings
+.spyderproject
+.spyproject
+
+# Rope project settings
+.ropeproject
+
+# mkdocs documentation
+/site
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# pytype static type analyzer
+.pytype/
+
+# Cython debug symbols
+cython_debug/
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+ehthumbs.db
+desktop.ini
+
+# Linux
+*~
+
+# Log files
+*.log
+
+# Database files
+*.db
+*.sqlite3
+
+.quarentena
+
+claude-logs/
+.claude/sessions
+**/claude-logs
+
+
+docs/custom_gpt
+doc_exports/
+
+specs/
+# .claude: personal state stays local; skills and agents are shared project tooling
+.claude/*
+!.claude/skills
+!.claude/agents
+.sisyphus
+
+.playwright-mcp/
+
+
+
+*.local.yml
+**/*.local.md
+*.local.json
+.harness/
+
+.mcp.json
+
+# Local Docker Compose override (auto-merged by `docker compose up`).
+# Use it for host-specific tweaks like re-exposing the SurrealDB port;
+# see docker-compose.override.yml.example.
+docker-compose.override.yml
+
+# Local QA/debug artifacts
+screenshot-*.png
+history.txt
+
+# eSchooling: pids and logs of the local stack without Docker
+.dev-stack/
+
+# Our own product UI (Next.js)
+plataforma/.next/
+plataforma/node_modules/
+
+# The `docx` package is used only by the deliverables generator; it is not a
+# project dependency and is not committed.
+e-schooling/deliverables/node_modules/
+e-schooling/deliverables/package*.json
+
+# The family's backups: a 31 MB dump and its files. Never in the repository.
+# LIVE keeps its own outside every checkout (ESCHOOLING_LIVE_BACKUPS_DIR).
+backups/
+
+# The recordings: 30-60 MB of the family's real data on screen.
+video/
+
+# eSchooling: which model each prompt uses on this machine. The prompt headers
+# are the committed default; this file is the local choice that overrides them
+# (see e-schooling/tools/model_choice.py).
+e-schooling/model-overrides.local.json

@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+@variant dark (@media (prefers-color-scheme: dark));
+
+/* ============================================================================
+   eSCHOOLING — VISUAL FOUNDATION ("Exercise Book")
+
+   The rules, in one breath:
+     green decides · clay warns · red only destroys
+     color never washes over a reading surface
+     hairline borders, next to no shadows — only popovers float
+     serif headings, sans body: that contrast IS the identity
+
+   Why typography and not color: Open Notebook already uses warm paper and
+   deep green. If we staked the identity on the hex values, we would look like
+   them. The distance comes from the humanist serif in the headings, the density
+   and the vocabulary.
+
+   Layers: the raw palette + the semantic tokens live in :root, and the dark
+   block further down overrides them; the aliases defined with var() re-resolve
+   on their own — never duplicate them inside it.
+   ========================================================================== */
+
+/* Exposed as Tailwind utilities: `bg-paper`, `text-muted`,
+   `border-forest`… Always use these and never `border-[var(--forest)]`, which in
+   Tailwind 4 is ambiguous (width or color?) and ends up not being generated. */
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-forest: var(--forest);
+  --color-forest-deep: var(--forest-deep);
+  --color-tint: var(--tint);
+  --color-clay: var(--clay);
+  --color-danger: var(--danger);
+  --radius-card: var(--radius);
+  --radius-soft: var(--radius-sm);
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-display), ui-serif, Georgia, serif;
+}
+
+:root {
+  /* ---- raw palette ---- */
+  --green-900: #14352a;
+  --green-700: #1e4d3b;
+  --green-500: #3a7059;
+  --green-100: #edf3f0;
+
+  --warm-50: #fbfaf7;
+  --warm-100: #f4f1ea;
+  --warm-200: #e3e0d8;
+
+  --neutral-900: #2b2b2b;
+  --neutral-500: #5a6b66;
+
+  --clay-600: #9a6b3f;
+  --red-600: #a33a32;
+
+  /* ---- semantic tokens ---- */
+  --paper: var(--warm-50);
+  --surface: #ffffff;
+  --ink: var(--neutral-900);
+  --muted: var(--neutral-500);
+  --line: var(--warm-200);
+  --forest: var(--green-700);
+  --forest-deep: var(--green-900);
+  --tint: var(--green-100);
+  --clay: var(--clay-600);
+  --danger: var(--red-600);
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow-float: 0 8px 24px -12px rgb(20 53 42 / 0.18);
+}
+
+/* ---- dark mode ----
+ *
+ * A single block, driven by the system preference. There used to be a `.dark`
+ * class that nobody ever set: dead code that looks fine in the stylesheet and
+ * never reaches the screen. The first version of this fix duplicated the
+ * values — class and media query — and within two minutes it was clear why that
+ * is a bad idea, so only one is left.
+ *
+ * `@variant dark` points here too, so that a `dark:` utility works the day one
+ * is needed. If there is ever a manual switch, the class comes back.
+ *
+ * Watch out for `--green-900`: it is the heading color via `--forest-deep`, and
+ * the first version left it without an override. Very dark green on a dark
+ * background: the headings disappeared. In light mode it is the darkest of the
+ * scale, and in dark mode it has to be the lightest, not the same one. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --green-900: #a9d6bd;
+    --green-700: #6fb392;
+    --green-500: #4f8a6e;
+    --green-100: #1c2f27;
+
+    --warm-50: #14161a;
+    --warm-100: #1b1e23;
+    --warm-200: #2b2f36;
+
+    --neutral-900: #e8e6e1;
+    --neutral-500: #9aa5a1;
+
+    --clay-600: #d0a06a;
+    --red-600: #e08b82;
+
+    --surface: #1b1e23;
+    --shadow-float: 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* These styles go in @layer base on purpose. Without a layer they would beat
+   Tailwind's utilities — in CSS, unlayered styles win over layered ones — and
+   then `border-forest` would paint nothing, because the `*` down here would
+   take over. */
+@layer base {
+
+* {
+  border-color: var(--line);
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Headings get the serif. It is the visual decision that puts the most distance
+   between this and the inherited frontend, which uses two sans faces. */
+h1, h2, h3, h4 {
+  font-family: var(--font-display), ui-serif, Georgia, serif;
+  color: var(--forest-deep);
+  text-wrap: balance;
+  letter-spacing: -0.01em;
+}
+
+/* Focus always visible. Never a bare outline-none. */
+:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Figures lined up in columns: weeks, ages, durations. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+}

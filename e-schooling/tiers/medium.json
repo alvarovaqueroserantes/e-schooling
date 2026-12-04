@@ -1,0 +1,24 @@
+{
+  "tier": "medium",
+  "description": "Hosted, cheap, open weights: GLM-5.3-Flash on Fireworks through the openai_compatible provider (MIT licence, Artificial Analysis index 42, $0.15 / $0.50 per million input / output tokens), at low reasoning inside the 8,192-token budget because its reasoning effort defaults to max. EU-hosted alternative: Qwen3.8-27B on IONOS in Germany, also openai_compatible (prompts never logged, EUR 0.40 / 2.70), for when the material has to stay in the EU; whether IONOS passes a reasoning control through is unverified, and at its default (xhigh) it would exhaust the budget. Recommended by document 21 section 7.1 and not yet measured on eSchooling's own tasks.",
+  "provider": "hosted",
+  "credential": {
+    "provider": "openai_compatible",
+    "base_url": "<fill in the OpenAI-compatible base URL of Fireworks' inference API, from its documentation>",
+    "key_env": "FIREWORKS_API_KEY",
+    "where": "https://fireworks.ai"
+  },
+  "evidence": "e-schooling/21-model-landscape-2026-09.md",
+  "data_leaves_the_machine": [
+    "The input of every document: excerpts of the family's sources (up to 20,000 characters for a guide, a story or a quiz), whole transcripts for a family lesson, and the passages found for a question.",
+    "The student profile block: age, language, learner description and interests. Never a child's name or access link, which models.py refuses to send.",
+    "The questions an adult types in Ask, which become search terms and a grounded answer.",
+    "The prompts, and every document the model writes back.",
+    "All of it goes to Fireworks, a US provider whose serving region is not documented, and which states zero data retention by default for open models (document 21 section 7.1). Embeddings are not part of this tier and stay where ESCHOOLING_EMBED_URL puts them."
+  ],
+  "default": "<fill in the Fireworks model id of GLM-5.3-Flash>",
+  "params": {
+    "reasoning": "low",
+    "max_tokens": 8192
+  }
+}

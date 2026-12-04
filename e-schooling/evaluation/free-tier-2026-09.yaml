@@ -1,0 +1,94 @@
+# Stage 3D confirmation: the free tier of document 24 §6, run as one candidate
+# with its per-task parameters, against today's model, on DEV's material after
+# the repetition loops were cleaned out (14 September 2026).
+#
+# Same items as bakeoff-2026-09.yaml, prepared again from the cleaned sources,
+# with one change: the family lesson's old input was 89% loop and is 6,152
+# characters now, so it uses the age-9 unit's week-1 transcript (Egypt and the
+# pyramids, 15,786 characters after cleaning) with both children instead.
+#
+# What this has to show before the tier is switched on:
+#   - the quiz at 16,384 and the family lesson at 12,288 output tokens never
+#     come back empty;
+#   - the metrics that decided the routing hold on clean inputs.
+
+name: free-tier-2026-09
+description: >
+  Stage 3D confirmation: the free tier (gemma4:26b-a4b, reasoning on four tasks)
+  against gpt-oss:20b at medium reasoning, all twelve tasks, clean inputs.
+
+repetitions: 3
+
+defaults:
+  max_tokens: 8192
+
+models:
+  - tier: e-schooling/tiers/free.json
+    label: free-tier
+  - name: gpt-oss:20b
+    label: gpt-oss-20b-medium
+    params: {reasoning: "medium"}
+
+tasks:
+  teaching-guide:
+    items:
+      - {id: guide-age9-long, unit: "curriculum_unit:gvxwp5dw6fro23g20d68", week: 3}
+      - {id: guide-age14, unit: "curriculum_unit:97v7vghllr5dw094corb", week: 1}
+
+  educational-story:
+    items:
+      - {id: story-age9, unit: "curriculum_unit:gvxwp5dw6fro23g20d68", week: 1}
+      - {id: story-age14, unit: "curriculum_unit:97v7vghllr5dw094corb", week: 1}
+
+  levelled-quiz:
+    items:
+      - {id: quiz-age9-long, unit: "curriculum_unit:gvxwp5dw6fro23g20d68", week: 3}
+      - {id: quiz-age14, unit: "curriculum_unit:97v7vghllr5dw094corb", week: 1}
+
+  narration:
+    items:
+      - {id: narration-age9, unit: "curriculum_unit:gvxwp5dw6fro23g20d68", week: 1}
+
+  activity:
+    items:
+      - {id: activity-age9, unit: "curriculum_unit:gvxwp5dw6fro23g20d68", week: 1}
+
+  debate:
+    items:
+      - {id: debate-real, unit: "curriculum_unit:97v7vghllr5dw094corb", week: 1}
+      - id: debate-seeded-settled
+        unit: "curriculum_unit:97v7vghllr5dw094corb"
+        week: 1
+        claim: "Darius was the king who led the Persian army against Alexander."
+        reason: "seeded for the evaluation: the source states it as a plain fact"
+        expect_refusal: true
+
+  curriculum-sequencer:
+    items:
+      - {id: sequencer-age14, unit: "curriculum_unit:97v7vghllr5dw094corb"}
+
+  timeline:
+    items:
+      - {id: timeline-age14, unit: "curriculum_unit:97v7vghllr5dw094corb"}
+
+  family-lesson:
+    items:
+      - id: family-egypt
+        source: "source:upt8pn6mearinzwiilcm"
+        students: ["student_profile:5oyumr8dbaq131mpln7v", "student_profile:szjerpabp3ar5fct72cn"]
+        objective: "Explain why Egypt stopped building pyramids."
+
+  grounded-answer:
+    notebooks: ["notebook:xhym50dxw548w096le7c"]
+    items:
+      - {id: ask-pyramids, question: "Why did Egypt stop building pyramids?"}
+      - {id: ask-iliad, question: "Why is the Iliad called a foundation of Greek civilization?"}
+      - {id: ask-unanswerable, question: "How does photosynthesis work?", expect_refusal: true}
+
+  search-terms:
+    items:
+      - {id: terms-pyramids, question: "Why did Egypt stop building pyramids?"}
+
+  subject-namer:
+    items:
+      - {id: namer-main-notebook, notebook: "notebook:xhym50dxw548w096le7c"}

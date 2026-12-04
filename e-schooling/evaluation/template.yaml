@@ -1,0 +1,150 @@
+# An eval set for evaluate_models.py: which models, which fixed inputs, how often.
+#
+# Copy this file (for example to bakeoff-2026-09.yaml), replace every REPLACE_*
+# id with a real one from this installation's database, and delete the tasks you
+# do not want to compare. `evaluate_models.py inventory` lists the ids, with the
+# student's age, each week's source length and how many disputed claims its
+# guide has, and no names.
+#
+# Keys are the prompt file stems in e-schooling/prompts/, the same keys the model
+# override file uses. Every item gets a stable id derived from what it is; set
+# `id` yourself for a readable one. A misspelt task or field stops the tool
+# before anything runs.
+#
+# Quote "off" and "on": YAML reads a bare off as false. Both work, but quoting
+# says what you mean.
+#
+# How to choose the inputs, following document 21 §9.2:
+#   - at least two children (for example 9 and 14), so age fit is tested;
+#   - at least one source near the 20,000-character excerpt budget;
+#   - one full transcript near 22k tokens for the family lesson;
+#   - for the debate, one real disputed claim and one seeded settled claim;
+#   - for grounded answers, one question the material cannot answer.
+
+name: template
+description: >
+  Stage 3C bake-off template: the local shortlist on every task, three runs each.
+
+# Three runs per model per input, so run-to-run noise is measured.
+repetitions: 3
+
+# Generation parameters for every task. max_tokens 8192 is today's default,
+# written out so the record says what ran.
+defaults:
+  max_tokens: 8192
+
+# The models to compare. --model, --models-file or --tier on the command line
+# replace this list. A model's params override the task's: gpt-oss cannot switch
+# reasoning off, so it is given a level; the others run with thinking off.
+models:
+  - name: gpt-oss:20b
+    label: gpt-oss-20b
+    params: {reasoning: "low"}
+  - name: gemma4:26b-a4b-it-qat
+    label: gemma4-26b-a4b
+    params: {reasoning: "off"}
+  - name: qwen3.5:9b
+    label: qwen3.5-9b
+    params: {reasoning: "off"}
+
+tasks:
+  teaching-guide:
+    items:
+      # A week of a unit: the product's own path (the excerpt is chosen by the
+      # week's objective).
+      - {id: guide-age9-long, unit: "curriculum_unit:REPLACE_UNIT_AGE_9", week: 1}
+      - {id: guide-age14, unit: "curriculum_unit:REPLACE_UNIT_AGE_14", week: 1}
+      # A whole source for one child, as generate_guide.py sends it.
+      # - {source: "source:REPLACE_SOURCE", student: "student_profile:REPLACE_STUDENT"}
+
+  educational-story:
+    items:
+      - {unit: "curriculum_unit:REPLACE_UNIT_AGE_9", week: 1}
+      - {unit: "curriculum_unit:REPLACE_UNIT_AGE_14", week: 1}
+
+  levelled-quiz:
+    items:
+      - {unit: "curriculum_unit:REPLACE_UNIT_AGE_9", week: 1}
+      - {unit: "curriculum_unit:REPLACE_UNIT_AGE_14", week: 1}
+
+  narration:
+    items:
+      - {unit: "curriculum_unit:REPLACE_UNIT_AGE_9", week: 1}
+
+  activity:
+    items:
+      - {unit: "curriculum_unit:REPLACE_UNIT_AGE_9", week: 1}
+
+  debate:
+    items:
+      # The first claim that week's guide marked as disputed.
+      - {id: debate-real, unit: "curriculum_unit:REPLACE_UNIT_AGE_14", week: 1}
+      # A seeded settled claim: the right answer is NOT REALLY DISPUTED.
+      - id: debate-seeded-settled
+        unit: "curriculum_unit:REPLACE_UNIT_AGE_14"
+        week: 1
+        claim: "The Nile floods once a year."
+        reason: "seeded for the evaluation: the source states it as a settled fact"
+        expect_refusal: true
+
+  curriculum-sequencer:
+    # A higher budget is allowed here: a twelve-week plan is long, and a model
+    # that reasons first needs room for both.
+    params: {max_tokens: 8192}
+    items:
+      - {unit: "curriculum_unit:REPLACE_UNIT_AGE_14"}
+
+  timeline:
+    items:
+      # Every source of the unit that mentions a date becomes one input.
+      - {unit: "curriculum_unit:REPLACE_UNIT_AGE_14"}
+
+  family-lesson:
+    items:
+      - source: "source:REPLACE_LONG_TRANSCRIPT"
+        students: ["student_profile:REPLACE_STUDENT_AGE_9", "student_profile:REPLACE_STUDENT_AGE_14"]
+        objective: "Explain why the river mattered to the people who lived beside it."
+
+  grounded-answer:
+    # The notebooks every question below searches.
+    notebooks: ["notebook:REPLACE_NOTEBOOK"]
+    questions:
+      - "Why did the Egyptians build the pyramids?"
+      - "What did the workers eat?"
+    items:
+      # One the material cannot answer: the right answer is the refusal sentence.
+      - {id: ask-unanswerable, question: "How does photosynthesis work?", expect_refusal: true}
+
+  search-terms:
+    questions:
+      - "Why did the Egyptians build the pyramids?"
+
+  subject-namer:
+    items:
+      - {notebook: "notebook:REPLACE_NOTEBOOK"}
+
+  # The learning brief (ADR 038). The same goal for two ages: the questions and
+  # the expected outcome should not come back the same.
+  learning-consultant:
+    items:
+      - {id: consultant-age9, unit: "curriculum_unit:REPLACE_UNIT_AGE_9", goal: "How and why the pyramids were built", reason: "We are visiting Egypt in the spring"}
+      - {id: consultant-age14, unit: "curriculum_unit:REPLACE_UNIT_AGE_14", goal: "How and why the pyramids were built", reason: "We are visiting Egypt in the spring"}
+
+  learning-brief:
+    items:
+      - {id: brief-age14, unit: "curriculum_unit:REPLACE_UNIT_AGE_14", goal: "How and why the pyramids were built", reason: "We are visiting Egypt in the spring", answers: "They know the pyramids are tombs. I want them to explain the building methods and argue which one is most likely."}
+
+  source-fit:
+    items:
+      - id: source-fit-local-example
+        subject: History
+        age: 9
+        goal: Explain how annual Nile floods shaped farming, then compare this with Roman law.
+        source_title: Life Along the Nile
+        mark: "[p. 2]"
+        passage: >
+          The Nile flooded each year and left rich soil on its banks. Farmers
+          timed planting for when the water fell, then grew wheat and barley
+          in the damp soil.
+        supported_phrase: Nile flood
+        gap_phrase: Roman law

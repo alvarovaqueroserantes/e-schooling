@@ -1,0 +1,359 @@
+# The LIVE stack: what the evaluator uses. Built from `main`, run on the owner's
+# PC next to DEV, and reached only through the Cloudflare edge (ADR 032). Why it
+# is shaped like this: e-schooling/decisions/035-the-live-stack.md.
+#
+# It shares nothing with DEV (docker-compose.eschooling.yml, project
+# `eschooling`): its own project name, named volumes instead of the checkout's
+# folders, its own secrets and its own backups folder. No port is published on
+# the host. The only way in is `cloudflared`, which dials out to Cloudflare.
+#
+# Deploy with `scripts/deploy-live.ps1`, never with a compose command typed by
+# hand. The script checks out `main` in a worktree, builds the two images tagged
+# with the commit, and runs this file from there with the env file and the tag.
+# It also hides this shell's variables while compose runs: compose prefers a
+# shell variable over the env file's, and fills `${NAME:-default}` and the
+# valueless keys below from the shell too.
+#
+# The variables come from the env file `scripts/new-live-env.ps1` writes, except
+# `ESCHOOLING_LIVE_TAG`, which the deploy script sets. A required one that is
+# missing stops compose before anything starts. **A variable not listed here
+# never reaches a container**, whatever the env file says: each service gets
+# only what it needs, so the tunnel token is only in `cloudflared`.
+#
+# Two networks, and cloudflared is on only one of them:
+#
+#   backend   surrealdb, api, worker, bff
+#   edge      cloudflared, plataforma, bff
+#
+# so the tunnel reaches the UI and the BFF, and cannot reach the legacy API, its
+# command worker or the database. Neither network is `internal`: the API, the
+# worker and the BFF call model providers and the host's Ollama, and cloudflared
+# dials out.
+#
+# A network does not keep a container off the host, though: Docker Desktop lets
+# any container reach the PC through host.docker.internal, loopback services
+# included. `cloudflared` gets that name, and gateway.docker.internal, pointed at
+# an address that goes nowhere (see its service below).
+#
+# docker-compose.live.debug.yml publishes the UI and the BFF on 127.0.0.1, for a
+# throwaway copy of this stack under another project name.
+
+name: eschooling-live
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+# What the legacy API, its worker and the BFF all need to reach the database and
+# each other, and to decrypt the model credentials stored in it. No fallback for
+# a secret: DEV's root/root must never be what LIVE runs with because a line was
+# missing.
+x-database-environment: &database-environment
+  SURREAL_URL: ws://surrealdb:8000/rpc
+  SURREAL_USER: ${SURREAL_USER:?set SURREAL_USER in the LIVE env file (scripts/new-live-env.ps1)}
+  SURREAL_PASSWORD: ${SURREAL_PASSWORD:?set SURREAL_PASSWORD in the LIVE env file (scripts/new-live-env.ps1)}
+  SURREAL_NAMESPACE:
+  SURREAL_DATABASE:
+  OPEN_NOTEBOOK_PASSWORD: ${OPEN_NOTEBOOK_PASSWORD:?set OPEN_NOTEBOOK_PASSWORD in the LIVE env file (scripts/new-live-env.ps1)}
+  OPEN_NOTEBOOK_ENCRYPTION_KEY: ${OPEN_NOTEBOOK_ENCRYPTION_KEY:?set OPEN_NOTEBOOK_ENCRYPTION_KEY in the LIVE env file (scripts/new-live-env.ps1)}
+  # The production image has no source mount to watch, and a reloader would only
+  # restart the process under a request.
+  API_RELOAD: "false"
+
+services:
+  surrealdb:
+    # The exact release DEV's `surrealdb/surrealdb:v2` resolved to on 13 September
+    # 2026 (the same digest), pinned so that a pull never moves LIVE's database
+    # engine. To move it: `docker buildx imagetools inspect surrealdb/surrealdb:<tag>`
+    # gives the digest, and a verified backup comes first.
+    image: surrealdb/surrealdb:v2.6.5@sha256:d653f6c8a89e81f865ee31cd2f587c50f50ace922175e04150b1e385d2f86011
+    command: ["start", "--log", "info", "rocksdb:/mydata/mydatabase.db"]
+    user: root
+    environment:
+      # `surreal start` reads these itself, so the password stays out of the
+      # process arguments.
+      SURREAL_USER: ${SURREAL_USER:?set SURREAL_USER in the LIVE env file (scripts/new-live-env.ps1)}
+      SURREAL_PASS: ${SURREAL_PASSWORD:?set SURREAL_PASSWORD in the LIVE env file (scripts/new-live-env.ps1)}
+    volumes:
+      - live-surreal:/mydata
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "/surreal", "is-ready", "--endpoint", "http://localhost:8000"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+      start_interval: 2s
+    # RocksDB flushes on shutdown; ten seconds and a SIGKILL is how a database
+    # gets damaged during a routine deploy.
+    stop_grace_period: 60s
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging: *logging
+
+  # The legacy API. Open Notebook's migrations run here on startup, so it has to
+  # be healthy before the BFF starts.
+  api:
+    # One image for the API, the worker and the BFF, built by this service only:
+    # two services building the same tag race each other in buildx (see the DEV
+    # file). `pull_policy: never` because this image exists only on this PC, and
+    # a name like `eschooling-python` must never be fetched from a registry.
+    image: eschooling-python:${ESCHOOLING_LIVE_TAG:?ESCHOOLING_LIVE_TAG is set by scripts/deploy-live.ps1 (the commit being deployed)}
+    build:
+      context: .
+      dockerfile: e-schooling/docker/Dockerfile
+      target: production
+    pull_policy: never
+    command: ["python", "run_api.py"]
+    init: true
+    environment:
+      <<: *database-environment
+      API_HOST: 0.0.0.0
+    volumes:
+      - live-data:/app/data
+    networks:
+      - backend
+    depends_on:
+      surrealdb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5055/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+      start_interval: 3s
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging: *logging
+
+  # The legacy command worker. Adding material goes through the legacy API with
+  # `async_processing=false`, which submits a `process_source` command and waits
+  # up to five minutes for a worker to run it (ADR 035). Without this service
+  # every page, document or transcript fails after those five minutes. It reads
+  # the database and the uploads, calls the models, and serves nothing, so it is
+  # on `backend` only: never on `edge`, and with neither the tunnel token nor the
+  # edge secret.
+  worker:
+    # The API's image, never built here: two services building one tag race
+    # each other in buildx.
+    image: eschooling-python:${ESCHOOLING_LIVE_TAG:?ESCHOOLING_LIVE_TAG is set by scripts/deploy-live.ps1 (the commit being deployed)}
+    pull_policy: never
+    command: ["surreal-commands-worker", "--import-modules", "commands", "--max-tasks", "1"]
+    init: true
+    environment:
+      # The same database, and the encryption key for the credentials the
+      # commands call the models with. Nothing else: the commands read no
+      # eSchooling setting.
+      <<: *database-environment
+    volumes:
+      # Uploads land in `/app/data/uploads` in the API, and are read here.
+      - live-data:/app/data
+    networks:
+      - backend
+    depends_on:
+      # The API applies the migrations, so no command runs on an old schema.
+      api:
+        condition: service_healthy
+    healthcheck:
+      # No port to ask and no extra package: healthy while the worker process
+      # exists. The `[s]` keeps grep from matching its own command line, and the
+      # shell's.
+      test: ["CMD-SHELL", "grep -qs '[s]urreal-commands-worker' /proc/[0-9]*/cmdline"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 2s
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging: *logging
+
+  # Our own BFF: accounts, the family's API and the child's view. The only
+  # Python service the edge can reach.
+  bff:
+    image: eschooling-python:${ESCHOOLING_LIVE_TAG:?ESCHOOLING_LIVE_TAG is set by scripts/deploy-live.ps1 (the commit being deployed)}
+    pull_policy: never
+    # What `python e-schooling/server/app.py` runs, with uvicorn's access log off.
+    # A child's link is a path, `/learn/<token>`, and the access log would copy
+    # every token into the container logs, which Docker keeps on disk. Errors
+    # and the application's own messages still reach the log. Keep it in step
+    # with the `__main__` block of app.py.
+    command: ["python", "-c", "import uvicorn, settings, app; uvicorn.run(app.app, host=settings.HOST, port=settings.PORT, access_log=False)"]
+    init: true
+    environment:
+      <<: *database-environment
+      OPEN_NOTEBOOK_URL: http://api:5055
+
+      # The edge (stage 2 contract). The flags default to the closed value, so a
+      # missing line leaves LIVE shut rather than open.
+      ESCHOOLING_PUBLIC_URL: ${ESCHOOLING_PUBLIC_URL:?set ESCHOOLING_PUBLIC_URL in the LIVE env file (the Worker URL)}
+      ESCHOOLING_CORS_ORIGINS: ${ESCHOOLING_CORS_ORIGINS:?set ESCHOOLING_CORS_ORIGINS in the LIVE env file (the Worker origin)}
+      ESCHOOLING_EDGE_SECRET: ${ESCHOOLING_EDGE_SECRET:?set ESCHOOLING_EDGE_SECRET in the LIVE env file (the Worker secret EDGE_SHARED_SECRET)}
+      ESCHOOLING_COOKIE_SECURE: ${ESCHOOLING_COOKIE_SECURE:-true}
+      ESCHOOLING_COOKIE_SAMESITE:
+      ESCHOOLING_SIGNUP_OPEN: ${ESCHOOLING_SIGNUP_OPEN:-false}
+      ESCHOOLING_API_DOCS: ${ESCHOOLING_API_DOCS:-false}
+      ESCHOOLING_LOGIN_ATTEMPTS: ${ESCHOOLING_LOGIN_ATTEMPTS:-5}
+      ESCHOOLING_LOGIN_WINDOW_SECONDS: ${ESCHOOLING_LOGIN_WINDOW_SECONDS:-900}
+      # Cloudflare Free cuts request bodies over 100 MB without a clean answer.
+      ESCHOOLING_MAX_UPLOAD_MB: ${ESCHOOLING_MAX_UPLOAD_MB:-95}
+
+      # Models. Ollama runs natively on Windows; inside a container `localhost`
+      # is the container itself.
+      ESCHOOLING_OLLAMA_URL: http://host.docker.internal:11434
+      ESCHOOLING_LLM_PROVIDER:
+      GROQ_API_KEY:
+      DEEPINFRA_API_KEY:
+      ESCHOOLING_EMBED_URL:
+      ESCHOOLING_EMBED_KEY:
+      ESCHOOLING_EMBED_MODEL:
+      ESCHOOLING_MAX_INPUT_CHARS:
+      ESCHOOLING_MAX_TASKS:
+      # On the data volume, so the model choice `provider.py` writes survives a
+      # deploy. In the image it would be lost with the container.
+      ESCHOOLING_MODEL_OVERRIDES: /app/data/model-overrides.local.json
+
+      # Transcription.
+      ESCHOOLING_TRANSCRIBE_URL:
+      ESCHOOLING_TRANSCRIBE_KEY:
+      ESCHOOLING_TRANSCRIBE_MODEL:
+      ESCHOOLING_CPU_WHISPER_MODEL:
+      ESCHOOLING_WHISPER_DEVICE:
+      ESCHOOLING_WHISPER_COMPUTE:
+
+      # Automatic backups, into /backups: LIVE's own folder, never DEV's.
+      ESCHOOLING_BACKUP_DAYS:
+      ESCHOOLING_BACKUP_KEEP:
+
+      # The folder watcher reads a synced folder on the host, and LIVE mounts
+      # none.
+      ESCHOOLING_WATCH_MINUTES: "0"
+    volumes:
+      - live-data:/app/data
+      # Docker Desktop creates a missing host folder without a word, even with
+      # `create_host_path: false` (tried on 14 September 2026), so a typo here
+      # would put LIVE's backups in a new folder nobody looks at. The deploy
+      # script refuses a folder that does not exist before compose runs.
+      - type: bind
+        source: ${ESCHOOLING_LIVE_BACKUPS_DIR:?set ESCHOOLING_LIVE_BACKUPS_DIR in the LIVE env file (a folder outside the repository)}
+        target: /backups
+    networks:
+      backend: {}
+      edge:
+        # The Workers VPC service names this container `bff`, which cloudflared
+        # resolves through Docker's DNS on this network. The alias is the same
+        # container under a dotted name, in case Cloudflare ever refuses a
+        # single-label hostname.
+        aliases:
+          - bff.eschooling-live.internal
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5056/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+      start_interval: 3s
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging: *logging
+
+  plataforma:
+    image: eschooling-plataforma:${ESCHOOLING_LIVE_TAG:?ESCHOOLING_LIVE_TAG is set by scripts/deploy-live.ps1 (the commit being deployed)}
+    build:
+      context: .
+      dockerfile: e-schooling/docker/Dockerfile.plataforma
+      args:
+        # The UI and the BFF share the Worker's origin, so the UI calls `/api/...`
+        # on its own origin. Inlined at build time.
+        NEXT_PUBLIC_ESCHOOLING_API: ${ESCHOOLING_API_PUBLIC_URL:-same-origin}
+    pull_policy: never
+    init: true
+    networks:
+      edge:
+        aliases:
+          - plataforma.eschooling-live.internal
+    depends_on:
+      bff:
+        condition: service_healthy
+    healthcheck:
+      # The image has no curl: Node's own fetch asks for the landing page.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+      start_interval: 2s
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging: *logging
+
+  cloudflared:
+    # The version the host runs (2026.9.0), pinned with its digest. To move it:
+    # `docker buildx imagetools inspect cloudflare/cloudflared:<version>`.
+    image: cloudflare/cloudflared:2026.9.0@sha256:ff69a2225ad7c6f85ed84fbd5f3087df46202426b2388ec60214098e0adf05e9
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      # The token of the remotely managed tunnel `eschooling-live`. Read from the
+      # environment, so it is not in the process arguments.
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?paste the token of the tunnel eschooling-live into CLOUDFLARE_TUNNEL_TOKEN in the LIVE env file}
+      # Metrics and `/ready` on loopback only: the health check below is the one
+      # client, and the rest of the edge network has no business there.
+      TUNNEL_METRICS: 127.0.0.1:20241
+    networks:
+      - edge
+    # The tunnel should only ever reach `bff` and `plataforma`, but on Docker
+    # Desktop any container reaches the PC through these two names: DEV's ports
+    # on 127.0.0.1 and Ollama included. cloudflared resolves names from
+    # /etc/hosts before DNS (a Go binary built without cgo), so here both point at
+    # 192.0.2.1, a documentation address (TEST-NET-1) that routes nowhere. Not
+    # 127.0.0.1: inside this container that is cloudflared itself, metrics
+    # included. The gateway's own IP address stays reachable; what keeps it out
+    # of the tunnel is that the VPC services name only `bff` and `plataforma`,
+    # and the account that could change them (ADR 035).
+    extra_hosts:
+      - "host.docker.internal:192.0.2.1"
+      - "gateway.docker.internal:192.0.2.1"
+    depends_on:
+      bff:
+        condition: service_healthy
+      plataforma:
+        condition: service_healthy
+    healthcheck:
+      # Exits 0 only while the connector holds at least one connection to
+      # Cloudflare. The image has no shell, so the binary checks itself.
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
+      start_interval: 3s
+    security_opt:
+      - no-new-privileges:true
+    # The kill switch is `docker stop eschooling-live-cloudflared-1`. With
+    # `unless-stopped` it stays stopped across restarts until someone starts it,
+    # and the deploy script leaves a stopped tunnel stopped.
+    restart: unless-stopped
+    logging: *logging
+
+networks:
+  backend: {}
+  edge: {}
+
+volumes:
+  # Scoped to the project (`eschooling-live_live-surreal`), not given a fixed
+  # name: the same file run under another project name gets its own empty
+  # volumes instead of a second database process on LIVE's.
+  live-surreal: {}
+  live-data: {}

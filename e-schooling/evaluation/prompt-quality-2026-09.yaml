@@ -1,0 +1,52 @@
+# Stage 3E: the prompts changed for the failures documents 24 and 25 recorded,
+# measured on the free tier against its own confirmation run. The inputs are
+# copied byte for byte from data/evaluation/free-tier-2026-09/inputs, so the
+# only difference between the two runs is the prompts.
+
+name: prompt-quality-2026-09
+description: >
+  Stage 3E: the free tier with the revised prompts, on the seven tasks whose
+  prompts changed, three runs each, against free-tier-2026-09.
+
+repetitions: 3
+
+defaults:
+  max_tokens: 8192
+
+models:
+  - tier: e-schooling/tiers/free.json
+    label: free-tier
+
+tasks:
+  teaching-guide:
+    items:
+      - {id: guide-age9-long, unit: "curriculum_unit:gvxwp5dw6fro23g20d68", week: 3}
+      - {id: guide-age14, unit: "curriculum_unit:97v7vghllr5dw094corb", week: 1}
+  levelled-quiz:
+    items:
+      - {id: quiz-age9-long, unit: "curriculum_unit:gvxwp5dw6fro23g20d68", week: 3}
+      - {id: quiz-age14, unit: "curriculum_unit:97v7vghllr5dw094corb", week: 1}
+  narration:
+    items:
+      - {id: narration-age9, unit: "curriculum_unit:gvxwp5dw6fro23g20d68", week: 1}
+  activity:
+    items:
+      - {id: activity-age9, unit: "curriculum_unit:gvxwp5dw6fro23g20d68", week: 1}
+  debate:
+    items:
+      - {id: debate-real, unit: "curriculum_unit:97v7vghllr5dw094corb", week: 1}
+      - id: debate-seeded-settled
+        unit: "curriculum_unit:97v7vghllr5dw094corb"
+        week: 1
+        claim: "Darius was the king who led the Persian army against Alexander."
+        reason: "seeded for the evaluation: the source states it as a plain fact"
+        expect_refusal: true
+  family-lesson:
+    items:
+      - id: family-egypt
+        source: "source:upt8pn6mearinzwiilcm"
+        students: ["student_profile:5oyumr8dbaq131mpln7v", "student_profile:szjerpabp3ar5fct72cn"]
+        objective: "Explain why Egypt stopped building pyramids."
+  subject-namer:
+    items:
+      - {id: namer-main-notebook, notebook: "notebook:xhym50dxw548w096le7c"}

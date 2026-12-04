@@ -1,0 +1,182 @@
+# eSchooling in containers, for development (DEV).
+#
+# The minimum it needs and nothing else: no reverse proxy, no TLS and no legacy
+# technical panel. It does run the legacy **command worker**, because adding
+# material cannot work without one. All ingestion passes
+# `async_processing=false`, and on that path the legacy API submits a
+# `process_source` command and waits up to five minutes for a worker to run it.
+# With no worker, every page, document or transcript fails after those five
+# minutes. The worker does not reload when the code changes: after editing
+# `commands/` or `open_notebook/`, restart it.
+#
+# There is no Ollama either, and that is a decision, not an oversight: it does
+# not fit in an image and downloading it is fourteen gigabytes. With
+# `ESCHOOLING_LLM_PROVIDER=hosted` it is not needed: `models.generate()` skips
+# the whole local block. Without a key you can browse the material that already
+# exists, but not generate anything new.
+#
+# The LIVE stack is a different file, `docker-compose.live.yml`, with its own
+# project name, volumes and secrets. Run this one only from the main checkout,
+# never from a worktree: the project name is fixed, so compose would recreate
+# DEV's containers on top of the worktree's empty folders.
+#
+#   docker compose -f docker-compose.eschooling.yml up -d --build
+#   docker compose -f docker-compose.eschooling.yml logs -f api
+#   docker compose -f docker-compose.eschooling.yml down
+
+name: eschooling
+
+services:
+  surrealdb:
+    image: surrealdb/surrealdb:v2
+    command: ["start", "--log", "info",
+              "--user", "${SURREAL_USER:-root}", "--pass", "${SURREAL_PASSWORD:-root}",
+              "rocksdb:/mydata/mydatabase.db"]
+    user: root
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./surreal_data:/mydata
+    environment:
+      - SURREAL_EXPERIMENTAL_GRAPHQL=true
+    healthcheck:
+      test: ["CMD", "/surreal", "is-ready", "--endpoint", "http://localhost:8000"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # The legacy API. Migrations are applied here on startup, so it is the first
+  # one that has to be alive.
+  api:
+    # The two share an image on purpose: they are the same code with a different
+    # entry point. Without the common `image:`, compose builds one for each
+    # service, and then rebuilding "the image" updates one and leaves the other
+    # with the old code, which is exactly what happened the first time.
+    image: eschooling-python:dev
+    build:
+      context: .
+      dockerfile: e-schooling/docker/Dockerfile
+    command: ["python", "run_api.py"]
+    env_file: .env
+    environment:
+      # After `env_file` on purpose: the `.env` says `localhost` because on the
+      # laptop it is, and here every service has its own name.
+      - SURREAL_URL=ws://surrealdb:8000/rpc
+      - API_HOST=0.0.0.0
+      - ESCHOOLING_LLM_PROVIDER=${ESCHOOLING_LLM_PROVIDER:-hosted}
+      - ESCHOOLING_OLLAMA_URL=${ESCHOOLING_OLLAMA_URL:-http://host.docker.internal:11434}
+    ports:
+      - "127.0.0.1:5055:5055"
+    volumes:
+      # The live code. Without this, changing one line means rebuilding the
+      # whole image, and a loop of several minutes is not a development
+      # environment: it is an environment where people stop trying things.
+      - .:/app
+      # The virtual environment stays the image's own. Without this line the
+      # mount above would hide it under the host's `.venv`, built for another
+      # operating system, and nothing would start.
+      - /app/.venv
+      - ./data:/app/data
+      - ./backups:/backups
+    depends_on:
+      surrealdb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5055/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 30s
+    restart: unless-stopped
+
+  # The legacy command worker: it runs the `process_source` commands the API
+  # submits and waits for, and the embeddings they submit in turn. It serves
+  # nothing, so it publishes no port.
+  worker:
+    # The API's image, and only `image:`, for the reason written at `bff`: two
+    # services building one tag race each other.
+    image: eschooling-python:dev
+    command: ["surreal-commands-worker", "--import-modules", "commands", "--max-tasks", "1"]
+    env_file: .env
+    environment:
+      # What the API gets, apart from `API_HOST`: the worker listens on nothing.
+      - SURREAL_URL=ws://surrealdb:8000/rpc
+      - ESCHOOLING_LLM_PROVIDER=${ESCHOOLING_LLM_PROVIDER:-hosted}
+      - ESCHOOLING_OLLAMA_URL=${ESCHOOLING_OLLAMA_URL:-http://host.docker.internal:11434}
+    volumes:
+      - .:/app
+      - /app/.venv
+      # The API saves uploads under `data/uploads`, and the worker reads them there.
+      - ./data:/app/data
+    depends_on:
+      # The API applies the migrations, so no command runs on an old schema.
+      api:
+        condition: service_healthy
+    healthcheck:
+      # Nothing to ask over HTTP, and no extra package for it: healthy while the
+      # worker process exists. The `[s]` keeps grep from matching its own command
+      # line, and the shell's.
+      test: ["CMD-SHELL", "grep -qs '[s]urreal-commands-worker' /proc/[0-9]*/cmdline"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  # Our own BFF: what talks to the product and serves the child's view.
+  bff:
+    # Only `image:`, without `build:`, and this cost a failure on Windows that is
+    # worth writing down: with `build:` in both services pointing at the same
+    # tag, buildx builds them **in parallel** and the second one to export dies
+    # with "image already exists". On a Mac it slipped through because of
+    # timing; on another machine, it did not.
+    #
+    # The image is built by `api`, which starts first because of `depends_on`,
+    # and reused here. It is still a single image for both, which was the goal.
+    image: eschooling-python:dev
+    command: ["python", "e-schooling/server/app.py"]
+    env_file: .env
+    environment:
+      - SURREAL_URL=ws://surrealdb:8000/rpc
+      - OPEN_NOTEBOOK_URL=http://api:5055
+      - ESCHOOLING_PUBLIC_URL=${ESCHOOLING_PUBLIC_URL:-http://localhost:5056}
+      - ESCHOOLING_LLM_PROVIDER=${ESCHOOLING_LLM_PROVIDER:-hosted}
+      # With no embeddings endpoint set, embeddings go to the host's Ollama:
+      # there is none inside the container, and `localhost` here is the
+      # container itself. `bge-m3` is 1.2 GB, not the fourteen of the large one.
+      - ESCHOOLING_OLLAMA_URL=${ESCHOOLING_OLLAMA_URL:-http://host.docker.internal:11434}
+      # The folder watcher reads a synced folder on the host, which is not
+      # mounted here. Off, instead of complaining every quarter of an hour.
+      - ESCHOOLING_WATCH_MINUTES=0
+    ports:
+      - "127.0.0.1:5056:5056"
+    volumes:
+      - .:/app
+      - /app/.venv
+      - ./data:/app/data
+      - ./backups:/backups
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5056/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  plataforma:
+    build:
+      context: .
+      dockerfile: e-schooling/docker/Dockerfile.plataforma
+      args:
+        # The browser runs outside the container, so this is the published
+        # address, not the service name. And it is inlined at build time.
+        NEXT_PUBLIC_ESCHOOLING_API: ${ESCHOOLING_API_PUBLIC_URL:-http://localhost:5056}
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      bff:
+        condition: service_healthy
+    restart: unless-stopped

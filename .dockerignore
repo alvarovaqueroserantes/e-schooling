@@ -1,0 +1,82 @@
+# What never enters an image built from this repository.
+#
+# Docker matches a pattern without `**/` only at the root of the build context:
+# `.env` alone keeps out `./.env` and lets `plataforma/.env.local` in. So
+# everything that can hold a secret, family data or local build output is
+# written with `**/`, which matches at any depth. The LIVE images are built from
+# a worktree where the owner also runs `npm ci` and Wrangler (`edge/`), so this
+# is not a hypothetical.
+
+# Git
+.git
+.gitignore
+
+# Python
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/*.pyd
+**/.venv
+venv
+ENV
+env
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+
+# Frontend
+frontend/dist
+frontend/out
+
+# Local tooling / agent working dirs (can contain full .venv + node_modules)
+.claude
+.antigravity
+.gemini
+tmp
+mydata
+notebook_data
+surreal_data
+surreal-data
+surreal_single_data
+**/*.db
+**/*.log
+docker-compose*
+
+# Secrets, at any depth. `.env.*` also covers `.env.example`; nothing in an image
+# reads it. `.dev.vars` holds a Worker's secrets for `wrangler dev`.
+**/.env
+**/.env.*
+**/docker.env
+**/.dev.vars
+
+# Machine-local configuration, like this machine's model choice
+# (e-schooling/model-overrides.local.json), does not belong in an image.
+**/*.local.json
+**/*.local.jsonc
+**/*.local.md
+**/*.local.yml
+
+# The Cloudflare Worker is deployed with Wrangler from the host, and its folder
+# holds the LIVE Wrangler configuration and Wrangler's local state. No image runs it.
+edge
+
+# Family data, backups, recordings and local build output.
+**/data
+**/backups
+**/video
+**/node_modules
+**/.next
+**/.wrangler
+**/*.bak
+
+# Documentation & CI (not needed in image)
+docs
+.github
+
+# IDE and OS files
+.vscode
+.idea
+**/*.swp
+**/*.swo
+**/*~
+**/.DS_Store

@@ -1,0 +1,16 @@
+-- The debate: two positions on something the material genuinely leaves open.
+--
+-- A sibling of `story_note`, `quiz_note` and `narration_note`, and stored the
+-- same way: a note the adult reads and edits before the child sees it.
+--
+-- But **it is not an assessment and it is not in `materials_for`**, so it is not
+-- generated automatically with the rest of the week's material. Two reasons:
+--
+--   * most weeks do not need it. It only makes sense where the anchoring marked
+--     something as `[DISPUTED]`, and which claim gets debated is up to the adult
+--     (document 01: the adult decides what is taught);
+--   * a debate is for a child old enough to argue. Not at six.
+--
+-- It is in `every_field()`, because deleting a child has to take it along, and
+-- in `PARTS`, because “we did the debate” is a session that happened.
+DEFINE FIELD IF NOT EXISTS debate_note ON curriculum_week TYPE option<record<note>>;

@@ -1,0 +1,42 @@
+# The product: Next.js 16, served in standalone mode.
+#
+# DEV and LIVE build the same file. The only difference is the build argument
+# below: DEV passes the BFF's published address, LIVE passes `same-origin`.
+
+FROM node:22-slim AS builder
+WORKDIR /app
+
+# Next.js sends anonymous usage data to Vercel by default, at build time too.
+# A product whose point is that the family's data stays home does not phone
+# anybody while it is being built.
+ENV NEXT_TELEMETRY_DISABLED=1
+
+COPY plataforma/package.json plataforma/package-lock.json ./
+RUN npm ci
+
+COPY plataforma/ ./
+
+# The browser runs on the viewer's machine, not inside the container, so this
+# has to be an address the browser can reach: the port published on the host in
+# DEV, or `same-origin` in LIVE, where the edge Worker serves the UI and the BFF
+# from one origin and the UI calls `/api/...` on it. It is a build argument
+# because `NEXT_PUBLIC_*` is inlined at compile time: starting the container with
+# another variable later changes nothing. Compose fills it from
+# `ESCHOOLING_API_PUBLIC_URL`.
+ARG NEXT_PUBLIC_ESCHOOLING_API=http://localhost:5056
+ENV NEXT_PUBLIC_ESCHOOLING_API=${NEXT_PUBLIC_ESCHOOLING_API}
+RUN npm run build
+
+
+FROM node:22-slim AS runtime
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1
+
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+COPY --from=builder /app/public ./public
+
+EXPOSE 3001
+ENV PORT=3001 HOSTNAME=0.0.0.0
+CMD ["node", "server.js"]

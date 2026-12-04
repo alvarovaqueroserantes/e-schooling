@@ -1,0 +1,13 @@
+-- A subject's timeline.
+--
+-- It hangs from the subject and not from the week because that is what it is: a
+-- week gives four dates, and what a family wants to see is the shape of the
+-- term.
+--
+-- The link is stored here, like `guide_note` on the week, instead of looking the
+-- note up by its title inside the notebook. The first version did that and
+-- failed: the relation between note and notebook is upstream's, and it is a
+-- graph edge, not a column — the same place where the shared-material check
+-- already tripped in phase 4. A link of our own costs one field and a merge
+-- cannot break it.
+DEFINE FIELD IF NOT EXISTS timeline_note ON curriculum_unit TYPE option<record<note>>;

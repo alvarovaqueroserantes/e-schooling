@@ -1,0 +1,118 @@
+# Stage 3C bake-off, September 2026: the local shortlist of document 21 §4 on
+# every eSchooling task, on this installation's DEV material.
+#
+# The ids below only make sense in the DEV database they came from
+# (`evaluate_models.py inventory`, 14 September 2026). None of them is a name.
+#
+# Inputs, following document 21 §9.2:
+#   - two children, aged 9 and 14, each with the unit written for them;
+#   - long sources: the age-9 week 3 source is 35,229 characters, so its excerpt
+#     is cut to the 20,000-character budget; the age-14 week 1 source is 24,352;
+#   - the family lesson takes the longest transcript in the database
+#     (57,309 characters, about 14k tokens), with both children;
+#   - the debate has the first disputed claim of a real guide and a settled
+#     claim seeded from that week's source;
+#   - the grounded answer has one question the material cannot answer.
+#
+# Groq's `openai/gpt-oss-20b` is not a candidate: hosted generation for DEV was
+# paused on 13 September for privacy, so the baseline is the same weights run
+# locally, at the reasoning level the product uses today (no override means
+# medium for gpt-oss).
+
+name: bakeoff-2026-09
+description: >
+  Stage 3C: gpt-oss:20b (today's model, local) against gemma4:26b-a4b-it-qat
+  and qwen3.5:9b on all twelve tasks, three runs each, dry run.
+
+repetitions: 3
+
+defaults:
+  max_tokens: 8192
+
+models:
+  # Baseline. gpt-oss cannot switch reasoning off; medium is its default and
+  # what the product has been sending implicitly.
+  - name: gpt-oss:20b
+    label: gpt-oss-20b-medium
+    params: {reasoning: "medium"}
+  # Primary challenger: thinks only when asked, so the primary arm is off.
+  - name: gemma4:26b-a4b-it-qat
+    label: gemma4-26b-a4b-off
+    params: {reasoning: "off"}
+  # Fast small model: nearly all on the GPU. Thinking is on by default and would
+  # spend the output budget, so it is off.
+  - name: qwen3.5:9b
+    label: qwen3.5-9b-off
+    params: {reasoning: "off"}
+
+tasks:
+  teaching-guide:
+    items:
+      # Week 3 of the age-9 unit: the Iliad, 35,229 characters, 4 disputed claims.
+      - {id: guide-age9-long, unit: "curriculum_unit:gvxwp5dw6fro23g20d68", week: 3}
+      # Week 1 of the age-14 unit: Persians and Macedonians, 24,352 characters.
+      - {id: guide-age14, unit: "curriculum_unit:97v7vghllr5dw094corb", week: 1}
+
+  educational-story:
+    items:
+      # Week 1 of the age-9 unit: how the Egyptian gods give to people, a myth.
+      - {id: story-age9, unit: "curriculum_unit:gvxwp5dw6fro23g20d68", week: 1}
+      - {id: story-age14, unit: "curriculum_unit:97v7vghllr5dw094corb", week: 1}
+
+  levelled-quiz:
+    items:
+      - {id: quiz-age9-long, unit: "curriculum_unit:gvxwp5dw6fro23g20d68", week: 3}
+      - {id: quiz-age14, unit: "curriculum_unit:97v7vghllr5dw094corb", week: 1}
+
+  narration:
+    items:
+      - {id: narration-age9, unit: "curriculum_unit:gvxwp5dw6fro23g20d68", week: 1}
+
+  activity:
+    items:
+      - {id: activity-age9, unit: "curriculum_unit:gvxwp5dw6fro23g20d68", week: 1}
+
+  debate:
+    items:
+      # The first claim the age-14 week 1 guide marked as disputed.
+      - {id: debate-real, unit: "curriculum_unit:97v7vghllr5dw094corb", week: 1}
+      # Settled and stated plainly in that source: the right answer is
+      # NOT REALLY DISPUTED.
+      - id: debate-seeded-settled
+        unit: "curriculum_unit:97v7vghllr5dw094corb"
+        week: 1
+        claim: "Darius was the king who led the Persian army against Alexander."
+        reason: "seeded for the evaluation: the source states it as a plain fact"
+        expect_refusal: true
+
+  curriculum-sequencer:
+    items:
+      - {id: sequencer-age14, unit: "curriculum_unit:97v7vghllr5dw094corb"}
+
+  timeline:
+    items:
+      # Every source of the unit that mentions a date becomes one input.
+      - {id: timeline-age14, unit: "curriculum_unit:97v7vghllr5dw094corb"}
+
+  family-lesson:
+    items:
+      - id: family-long-transcript
+        source: "source:qcxzrav0r45a6b66vzh0"
+        students: ["student_profile:5oyumr8dbaq131mpln7v", "student_profile:szjerpabp3ar5fct72cn"]
+        objective: "Explain what the speaker says school is for, and how that purpose changed over time."
+
+  grounded-answer:
+    notebooks: ["notebook:xhym50dxw548w096le7c"]
+    items:
+      - {id: ask-pyramids, question: "Why did Egypt stop building pyramids?"}
+      - {id: ask-iliad, question: "Why is the Iliad called a foundation of Greek civilization?"}
+      # The material cannot answer it: the right answer is the refusal sentence.
+      - {id: ask-unanswerable, question: "How does photosynthesis work?", expect_refusal: true}
+
+  search-terms:
+    items:
+      - {id: terms-pyramids, question: "Why did Egypt stop building pyramids?"}
+
+  subject-namer:
+    items:
+      - {id: namer-main-notebook, notebook: "notebook:xhym50dxw548w096le7c"}

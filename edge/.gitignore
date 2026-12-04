@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+.dev.vars
+# The LIVE Worker's configuration: the template with the account's VPC service ids.
+wrangler.live.jsonc

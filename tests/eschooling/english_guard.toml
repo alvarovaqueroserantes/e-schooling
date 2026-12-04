@@ -1,0 +1,485 @@
+# English guard configuration, read by test_english_guard.py.
+#
+# The eSchooling fork is migrating every artifact to English one lane at a
+# time. This file says who owns each file (`[lanes.*]`), which paths are
+# already English and must stay that way (`[enabled]`), and how Spanish is
+# recognised (`[detector]`, `[allow]`).
+#
+# Patterns are repo-relative POSIX globs: `*` and `?` stay inside one path
+# segment, `**` crosses segments. Every file the guard walks must match exactly
+# one lane, and every pattern here must still match at least one file.
+#
+# This file lists Spanish words on purpose, so the guard never scans it.
+
+[detector]
+# Characters that, among the languages this repository is written in, only
+# Spanish uses.
+characters = "áéíóúñÁÉÍÓÚÑ¿¡"
+
+# Distinctive Spanish words, lowercase and without accents: tokens are folded
+# before lookup, so `sesión`, `Sesion` and `SESION` all match `sesion`. They
+# are matched as whole words in prose and as components of identifiers
+# (`guardar_fichero`, `leerCuenta`).
+#
+# Only words that are not also English words or code tokens belong here. Left
+# out on purpose: a, al, de, del (a Python keyword), e, el, es, la, lo, no, o,
+# se, si, sin, con, un, y, ya, era, has, he, son, van, sale, solo, todo, todos,
+# ver (short for version), algo (short for algorithm), sino (Sino-), dice,
+# deja, saber, valor, anterior, ingles, nina, real, final, general, local,
+# total, normal, plan, base, video, idea, radio, error, animal, hospital,
+# material, debate, decision.
+words = [
+  # Articles, pronouns and determiners
+  "alguien", "alguna", "algunas", "alguno", "algunos", "aquel", "aquella",
+  "cual", "cuales", "ellos", "esas", "eso", "esos", "esta", "estas", "este",
+  "esto", "estos", "las", "los", "misma", "mismo", "mucha", "muchas", "mucho",
+  "muchos", "nada", "nadie", "ninguna", "ninguno", "nuestra", "nuestro",
+  "otra", "otras", "otro", "otros", "quien", "toda", "todas", "una", "unas",
+  "unos",
+
+  # Prepositions, conjunctions and adverbs
+  "ademas", "ahora", "antes", "apenas", "aqui", "asi", "aunque", "bien",
+  "cada", "casi", "como", "cuando", "dentro", "desde", "despues", "donde",
+  "durante", "entonces", "entre", "fuera", "hacia", "hasta", "hoy", "incluso",
+  "luego", "mejor", "menos", "mientras", "muy", "nunca", "para", "pero", "por",
+  "porque", "pues", "que", "quizas", "segun", "siempre", "sobre", "tambien",
+  "tampoco", "tanto", "todavia", "tras", "veces", "vez",
+
+  # Verbs
+  "arrancar", "borrar", "buscar", "cambiar", "comprobar", "crear", "debe",
+  "deben", "decir", "descargar", "devuelve", "eran", "escribir", "estaba",
+  "estado", "estan", "estar", "falta", "fue", "fueron", "funciona", "generar",
+  "guardar", "haber", "habia", "hace", "hacen", "hacer", "hecho", "instalar",
+  "leer", "llegar", "mostrar", "necesita", "parece", "pasa", "poder",
+  "podria", "poner", "puede", "pueden", "queda", "quiere", "recuperar",
+  "seguir", "sido", "siendo", "sigue", "sincronizar", "sirve", "tener",
+  "tiene", "tienen", "usar", "volver", "vuelve",
+
+  # Nouns and adjectives common in this codebase
+  "alojado", "alumno", "alumnos", "archivo", "archivos", "asignatura",
+  "asignaturas", "aviso", "busqueda", "carpeta", "carpetas", "cita", "citas",
+  "clave", "claves", "codigo", "consulta", "contrasena", "copia", "copias",
+  "correo", "credencial", "credenciales", "cuenta", "cuentas", "cuento",
+  "curso", "datos", "dias", "docente", "ejemplo", "ejemplos", "enlace",
+  "errores", "espanol", "fallo", "familia", "familias", "fecha", "fechas",
+  "ficha", "fichas", "fichero", "ficheros", "fila", "fuente", "fuentes",
+  "guia", "guias", "herramienta", "herramientas", "hijo", "hijos", "leccion",
+  "lista", "mensaje", "modelo", "modelos", "nino", "ninos", "nombre",
+  "nombres", "nueva", "nuevo", "pagina", "pregunta", "preguntas", "proveedor",
+  "proveedores", "prueba", "pruebas", "raiz", "respuesta", "respuestas",
+  "resultado", "ruta", "semana", "semanas", "servidor", "sesion", "sesiones",
+  "siguiente", "tarea", "tareas", "texto", "tiempo", "titulo", "usuario",
+  "vacio",
+]
+
+[allow]
+# Exact, case-sensitive substrings removed from a line before it is checked.
+# Only legacy values the code must keep reading belong here: markers inside
+# guides that were generated before the product became English-native, and the
+# old transformation names in RENAMED_FROM (e-schooling/tools/transformations.py)
+# that an existing database may still hold.
+tokens = [
+  "SIN RESPALDO",
+  "VERIFICABLE",
+  "DISCUTIDO",
+  "parecido",
+  "Consulta de busqueda",
+  "Cuento educativo",
+  "Guia docente",
+  "Quiz nivelado",
+  "Respuesta con fuentes",
+  "Secuenciador de curriculo",
+  # Kept as data in the docs, where a pragma would show inside a code block: the
+  # DEV family account (a real account until stage 4, and screenshots.py's
+  # default), and a measured Spanish query four documents quote.
+  "familia@ejemplo.com",
+  "¿por qué las pirámides no eran tumbas?",
+]
+
+[coverage]
+# Where the guard looks for files. Files outside these roots count only when a
+# lane names them literally (for example `AGENTS.md`).
+roots = ["e-schooling", "plataforma", "tests/eschooling", ".github", "edge"]
+# Directory names never walked: dependencies, build output and caches.
+skip_dirs = [
+  "node_modules", ".next", "__pycache__", ".pytest_cache", ".ruff_cache",
+  ".mypy_cache", ".venv",
+]
+# File names never counted: generated files, lockfiles, local secrets, OS noise.
+skip_files = [
+  ".DS_Store", "Thumbs.db", "desktop.ini", ".env", ".env.*", "*.pyc", "*.log",
+  "*.tsbuildinfo", "next-env.d.ts", "package-lock.json", "yarn.lock",
+  "pnpm-lock.yaml", "uv.lock",
+]
+# Binary formats. Any other file containing a NUL byte is treated as binary too.
+binary_suffixes = [
+  ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".mp3", ".mp4",
+  ".m4a", ".wav", ".ogg", ".flac", ".webm", ".mov", ".pdf", ".docx", ".xlsx",
+  ".pptx", ".zip", ".gz", ".woff", ".woff2", ".ttf", ".otf", ".db",
+]
+
+[lanes.docs]
+description = "Markdown and other non-code files in e-schooling/: design documents, decision records, data, examples and deliverables, plus the root MVP.md."
+owner_stage = "1A"
+paths = [
+  "MVP.md",
+  "e-schooling/*.md",
+  "e-schooling/datasets/**",
+  "e-schooling/decisions/**",
+  "e-schooling/examples/**",
+  "e-schooling/deliverables/**",
+]
+
+[lanes.plataforma]
+description = "The Next.js product UI. node_modules and .next are never walked."
+owner_stage = "1B"
+paths = ["plataforma/**"]
+
+[lanes.python_core]
+description = "Core Python modules (settings, models, database, provider, diagnostics, backups, accounts), the schema, the model files, and their tests."
+owner_stage = "C1"
+paths = [
+  "e-schooling/models/**",
+  "e-schooling/schema/**",
+  "e-schooling/tools/account.py",
+  "e-schooling/tools/backup.py",
+  "e-schooling/tools/context_window.py",
+  "e-schooling/tools/doctor.py",
+  "e-schooling/tools/domain.py",
+  "e-schooling/tools/gpu.py",
+  "e-schooling/tools/migrate.py",
+  "e-schooling/tools/model_choice.py",
+  "e-schooling/tools/models.py",
+  "e-schooling/tools/onclient.py",
+  "e-schooling/tools/provider.py",
+  "e-schooling/tools/quality.py",
+  "e-schooling/tools/settings.py",
+  "e-schooling/tools/what_went_wrong.py",
+  "tests/eschooling/test_backup.py",
+  "tests/eschooling/test_context_window.py",
+  "tests/eschooling/test_gpu.py",
+  "tests/eschooling/test_identifiers.py",
+  "tests/eschooling/test_model_choice.py",
+  "tests/eschooling/test_models.py",
+  "tests/eschooling/test_provider.py",
+  "tests/eschooling/test_quality.py",
+  "tests/eschooling/test_settings.py",
+  "tests/eschooling/test_what_went_wrong.py",
+]
+
+[lanes.python_pipeline]
+description = "The material pipeline: generators, ingestion, readers, scheduling and the other remaining tools, the prompts, and their tests."
+owner_stage = "C2"
+paths = [
+  "e-schooling/prompts/**",
+  "e-schooling/tools/anchor_citations.py",
+  "e-schooling/tools/calibrate_threshold.py",
+  "e-schooling/tools/check_material.py",
+  "e-schooling/tools/clean_transcripts.py",
+  "e-schooling/tools/demo_video.py",
+  "e-schooling/tools/disputed.py",
+  "e-schooling/tools/flashcards.py",
+  "e-schooling/tools/for_the_child.py",
+  "e-schooling/tools/formats.py",
+  "e-schooling/tools/generate_activity.py",
+  "e-schooling/tools/generate_child_material.py",
+  "e-schooling/tools/generate_debate.py",
+  "e-schooling/tools/generate_family_lesson.py",
+  "e-schooling/tools/generate_guide.py",
+  "e-schooling/tools/generate_timeline.py",
+  "e-schooling/tools/generate_week_guides.py",
+  "e-schooling/tools/ingest_documents.py",
+  "e-schooling/tools/ingest_folder.py",
+  "e-schooling/tools/ingest_web.py",
+  "e-schooling/tools/ingest_whisper.py",
+  "e-schooling/tools/ingest_youtube.py",
+  "e-schooling/tools/learning_brief.py",
+  "e-schooling/tools/marks.py",
+  "e-schooling/tools/portfolio.py",
+  "e-schooling/tools/progress.py",
+  "e-schooling/tools/read_aloud.py",
+  "e-schooling/tools/readers.py",
+  "e-schooling/tools/recommend_subjects.py",
+  "e-schooling/tools/reindex.py",
+  "e-schooling/tools/repetition.py",
+  "e-schooling/tools/safe_materials.py",
+  "e-schooling/tools/schedule.py",
+  "e-schooling/tools/screenshots.py",
+  "e-schooling/tools/sequence_curriculum.py",
+  "e-schooling/tools/source_fit.py",
+  "e-schooling/tools/session_sheet.py",
+  "e-schooling/tools/syllabus_map.py",
+  "e-schooling/tools/timeline.py",
+  "e-schooling/tools/transcribe.py",
+  "e-schooling/tools/transformations.py",
+  "tests/eschooling/test_clean_transcripts.py",
+  "tests/eschooling/test_disputed.py",
+  "tests/eschooling/test_family_lesson.py",
+  "tests/eschooling/test_flashcards.py",
+  "tests/eschooling/test_folder.py",
+  "tests/eschooling/test_learning_brief.py",
+  "tests/eschooling/test_source_fit.py",
+  "tests/eschooling/test_marks.py",
+  "tests/eschooling/test_narration.py",
+  "tests/eschooling/test_quiz.py",
+  "tests/eschooling/test_quiz_marking.py",
+  "tests/eschooling/test_read_aloud.py",
+  "tests/eschooling/test_readers.py",
+  "tests/eschooling/test_recommend.py",
+  "tests/eschooling/test_reindex.py",
+  "tests/eschooling/test_repetition.py",
+  "tests/eschooling/test_safe_materials.py",
+  "tests/eschooling/test_schedule.py",
+  "tests/eschooling/test_session_sheet.py",
+  "tests/eschooling/test_syllabus.py",
+  "tests/eschooling/test_syllabus_map.py",
+  "tests/eschooling/test_timeline.py",
+  "tests/eschooling/test_transcribe.py",
+  "tests/eschooling/test_walkthrough.py",
+  "tests/eschooling/test_web_ingest.py",
+]
+
+[lanes.server]
+description = "The BFF server, its tests, and the shared test scaffolding (conftest)."
+owner_stage = "C3"
+paths = [
+  "e-schooling/server/**",
+  "tests/eschooling/conftest.py",
+  "tests/eschooling/test_ask.py",
+  "tests/eschooling/test_blocks.py",
+  "tests/eschooling/test_child_view.py",
+  "tests/eschooling/test_keeping.py",
+  "tests/eschooling/test_material_root.py",
+  "tests/eschooling/test_recover.py",
+  "tests/eschooling/test_sessions.py",
+  "tests/eschooling/test_spaced_recall.py",
+  "tests/eschooling/test_stopping.py",
+  "tests/eschooling/test_watch.py",
+  # Stage 2B/2C, lane H (serving the app to the internet). The server modules
+  # it adds are already covered by `e-schooling/server/**`.
+  "tests/eschooling/test_child_audio.py",
+  "tests/eschooling/test_gate.py",
+  "tests/eschooling/test_public_links.py",
+  "tests/eschooling/test_signing_in.py",
+  "tests/eschooling/test_throttle.py",
+  "tests/eschooling/test_uploads.py",
+]
+
+[lanes.infra]
+description = "Containers, environment template, shell tooling, GitHub configuration, agent rules and this guard."
+owner_stage = "2D"
+paths = [
+  ".dockerignore",
+  ".env.example",
+  ".github/**",
+  "AGENTS.md",
+  "docker-compose.eschooling.yml",
+  "e-schooling/docker/**",
+  "e-schooling/tools/*.sh",
+  "edge/**",
+  "tests/eschooling/english_guard.toml",
+  "tests/eschooling/test_english_guard.py",
+  "tests/eschooling/test_english_quality.py",
+  # Stage 2D, lane L: the LIVE stack, its scripts and its test, plus the infra
+  # files outside the walked roots, named literally so the guard sees them.
+  ".gitignore",
+  "docker-compose.live.debug.yml",
+  "docker-compose.live.yml",
+  "pyproject.toml",
+  "scripts/deploy-live.ps1",
+  "scripts/new-live-env.ps1",
+  "tests/eschooling/test_live_stack.py",
+  # The DEV stack's command worker, pinned beside LIVE's.
+  "tests/eschooling/test_dev_stack.py",
+]
+
+# ---------------------------------------------------------------- Stage 3A
+# New files from the model evaluation harness and the local-mode fixes. Kept in
+# a lane of their own, apart from the lanes other stages are still editing. The
+# new doc and ADR already belong to the docs lane, so they only appear under
+# [enabled] below.
+[lanes.model_evaluation]
+description = "Stage 3A: comparing models on eSchooling's own tasks (evaluator, metrics, eval sets) and the tests for the local-mode fixes."
+owner_stage = "3A"
+paths = [
+  "e-schooling/evaluation/**",
+  "e-schooling/tools/eval_metrics.py",
+  "e-schooling/tools/evaluate_models.py",
+  "tests/eschooling/test_doctor.py",
+  "tests/eschooling/test_eval_metrics.py",
+  "tests/eschooling/test_evaluate_models.py",
+]
+
+# ---------------------------------------------------------------- Stage 3D
+# The model tier presets and their tests. A lane of their own, like 3A's. The
+# new doc and ADR already belong to the docs lane, so they only appear under
+# [enabled] below.
+[lanes.model_tiers]
+description = "Stage 3D: the model tier presets (free, medium, pro) and the tests of the presets, their schema and the tier switch."
+owner_stage = "3D"
+paths = [
+  "e-schooling/tiers/**",
+  "tests/eschooling/test_tiers.py",
+]
+
+[enabled]
+# Paths already in English. The guard fails CI when Spanish appears in any of
+# them. Each lane adds its paths here as it finishes migrating them.
+paths = [
+  ".dockerignore",
+  ".github/**",
+  "AGENTS.md",
+  "MVP.md",
+  "e-schooling/*.md",
+  "e-schooling/datasets/**",
+  "e-schooling/decisions/**",
+  "e-schooling/deliverables/**",
+  "e-schooling/prompts/*.md",
+  "e-schooling/schema/*.surql",
+  "e-schooling/server/**",
+  "e-schooling/tools/account.py",
+  "e-schooling/tools/anchor_citations.py",
+  "e-schooling/tools/backup.py",
+  "e-schooling/tools/calibrate_threshold.py",
+  "e-schooling/tools/check_material.py",
+  "e-schooling/tools/clean_transcripts.py",
+  "e-schooling/tools/context_window.py",
+  "e-schooling/tools/demo_video.py",
+  "e-schooling/tools/disputed.py",
+  "e-schooling/tools/doctor.py",
+  "e-schooling/tools/domain.py",
+  "e-schooling/tools/flashcards.py",
+  "e-schooling/tools/for_the_child.py",
+  "e-schooling/tools/formats.py",
+  "e-schooling/tools/generate_activity.py",
+  "e-schooling/tools/generate_child_material.py",
+  "e-schooling/tools/generate_debate.py",
+  "e-schooling/tools/generate_family_lesson.py",
+  "e-schooling/tools/generate_guide.py",
+  "e-schooling/tools/generate_timeline.py",
+  "e-schooling/tools/generate_week_guides.py",
+  "e-schooling/tools/gpu.py",
+  "e-schooling/tools/ingest_documents.py",
+  "e-schooling/tools/ingest_folder.py",
+  "e-schooling/tools/ingest_web.py",
+  "e-schooling/tools/ingest_whisper.py",
+  "e-schooling/tools/ingest_youtube.py",
+  "e-schooling/tools/learning_brief.py",
+  "e-schooling/tools/marks.py",
+  "e-schooling/tools/migrate.py",
+  "edge/**",
+  "e-schooling/tools/model_choice.py",
+  "e-schooling/tools/models.py",
+  "e-schooling/tools/onclient.py",
+  "e-schooling/tools/portfolio.py",
+  "e-schooling/tools/progress.py",
+  "e-schooling/tools/provider.py",
+  "e-schooling/tools/quality.py",
+  "e-schooling/tools/read_aloud.py",
+  "e-schooling/tools/readers.py",
+  "e-schooling/tools/recommend_subjects.py",
+  "e-schooling/tools/reindex.py",
+  "e-schooling/tools/repetition.py",
+  "e-schooling/tools/safe_materials.py",
+  "e-schooling/tools/schedule.py",
+  "e-schooling/tools/screenshots.py",
+  "e-schooling/tools/sequence_curriculum.py",
+  "e-schooling/tools/source_fit.py",
+  "e-schooling/tools/session_sheet.py",
+  "e-schooling/tools/settings.py",
+  "e-schooling/tools/syllabus_map.py",
+  "e-schooling/tools/timeline.py",
+  "e-schooling/tools/transcribe.py",
+  "e-schooling/tools/transformations.py",
+  "e-schooling/tools/what_went_wrong.py",
+  "plataforma/**",
+  "tests/eschooling/conftest.py",
+  "tests/eschooling/test_ask.py",
+  "tests/eschooling/test_backup.py",
+  "tests/eschooling/test_blocks.py",
+  "tests/eschooling/test_child_view.py",
+  "tests/eschooling/test_clean_transcripts.py",
+  "tests/eschooling/test_context_window.py",
+  "tests/eschooling/test_disputed.py",
+  "tests/eschooling/test_english_guard.py",
+  "tests/eschooling/test_english_quality.py",
+  "tests/eschooling/test_family_lesson.py",
+  "tests/eschooling/test_flashcards.py",
+  "tests/eschooling/test_folder.py",
+  "tests/eschooling/test_learning_brief.py",
+  "tests/eschooling/test_source_fit.py",
+  "tests/eschooling/test_gpu.py",
+  "tests/eschooling/test_identifiers.py",
+  "tests/eschooling/test_keeping.py",
+  "tests/eschooling/test_marks.py",
+  "tests/eschooling/test_material_root.py",
+  "tests/eschooling/test_model_choice.py",
+  "tests/eschooling/test_models.py",
+  "tests/eschooling/test_narration.py",
+  "tests/eschooling/test_provider.py",
+  "tests/eschooling/test_quality.py",
+  "tests/eschooling/test_quiz_marking.py",
+  "tests/eschooling/test_quiz.py",
+  "tests/eschooling/test_read_aloud.py",
+  "tests/eschooling/test_readers.py",
+  "tests/eschooling/test_recommend.py",
+  "tests/eschooling/test_recover.py",
+  "tests/eschooling/test_reindex.py",
+  "tests/eschooling/test_repetition.py",
+  "tests/eschooling/test_safe_materials.py",
+  "tests/eschooling/test_schedule.py",
+  "tests/eschooling/test_session_sheet.py",
+  "tests/eschooling/test_sessions.py",
+  "tests/eschooling/test_spaced_recall.py",
+  "tests/eschooling/test_settings.py",
+  "tests/eschooling/test_stopping.py",
+  "tests/eschooling/test_syllabus_map.py",
+  "tests/eschooling/test_syllabus.py",
+  "tests/eschooling/test_timeline.py",
+  "tests/eschooling/test_transcribe.py",
+  "tests/eschooling/test_walkthrough.py",
+  "tests/eschooling/test_watch.py",
+  "tests/eschooling/test_web_ingest.py",
+  "tests/eschooling/test_what_went_wrong.py",
+  # ------------------------------------------------------------ Stage 3A
+  # The model evaluation harness and the local-mode fixes. Written in English.
+  # The doc and the ADR belong to the docs lane, whose patterns enable them
+  # already; listed here as well so this stage's files stay guarded whatever
+  # that lane changes, with a pattern that survives a folder rename.
+  "e-schooling/23-model-evaluation.md",
+  "e-schooling/*/033-how-models-are-compared.md",
+  "e-schooling/evaluation/**",
+  "e-schooling/tools/eval_metrics.py",
+  "e-schooling/tools/evaluate_models.py",
+  "tests/eschooling/test_doctor.py",
+  "tests/eschooling/test_eval_metrics.py",
+  "tests/eschooling/test_evaluate_models.py",
+  # ------------------------------------------------------------ Stage 3D
+  # The model tiers. Written in English. The doc and the ADR are enabled by the
+  # docs lane's patterns already; listed here as well, the way Stage 3A did.
+  "e-schooling/25-model-tiers.md",
+  "e-schooling/*/037-tiers-are-presets-over-the-model-choice.md",
+  "e-schooling/tiers/**",
+  "tests/eschooling/test_tiers.py",
+  # Stage 2B/2C, lane H (serving the app to the internet): written in English
+  # from the start.
+  "tests/eschooling/test_child_audio.py",
+  "tests/eschooling/test_gate.py",
+  "tests/eschooling/test_public_links.py",
+  "tests/eschooling/test_signing_in.py",
+  "tests/eschooling/test_throttle.py",
+  "tests/eschooling/test_uploads.py",
+  # Stage 2D, lane L: the infra lane, now in English.
+  ".env.example",
+  ".gitignore",
+  "docker-compose.eschooling.yml",
+  "docker-compose.live.debug.yml",
+  "docker-compose.live.yml",
+  "e-schooling/docker/**",
+  "e-schooling/tools/*.sh",
+  "pyproject.toml",
+  "scripts/deploy-live.ps1",
+  "scripts/new-live-env.ps1",
+  "tests/eschooling/test_live_stack.py",
+  "tests/eschooling/test_dev_stack.py",
+]

@@ -1,0 +1,40 @@
+{
+  "tier": "free",
+  "description": "Local, through Ollama on this PC: gemma4:26b-a4b-it-qat for all fifteen prompts, with reasoning on for the teaching guide, the debate, the levelled quiz and the family lesson, and off everywhere else. This is the routing of document 24 section 6 plus the later prompts, which use default settings until measured. The quiz's 16,384 output tokens and the family lesson's 12,288 were confirmed on 14 September 2026: 57 of 57 runs completed, none empty (document 25 section 2.1).",
+  "provider": "local",
+  "credential": {
+    "provider": "ollama"
+  },
+  "embedding": "bge-m3:latest",
+  "evidence": "e-schooling/24-model-bakeoff-2026-09.md",
+  "data_leaves_the_machine": [],
+  "default": "gemma4:26b-a4b-it-qat",
+  "params": {
+    "reasoning": "off",
+    "max_tokens": 8192
+  },
+  "prompts": {
+    "debate": {
+      "params": {
+        "reasoning": "on"
+      }
+    },
+    "family-lesson": {
+      "params": {
+        "reasoning": "on",
+        "max_tokens": 12288
+      }
+    },
+    "levelled-quiz": {
+      "params": {
+        "reasoning": "on",
+        "max_tokens": 16384
+      }
+    },
+    "teaching-guide": {
+      "params": {
+        "reasoning": "on"
+      }
+    }
+  }
+}

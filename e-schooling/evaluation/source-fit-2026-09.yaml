@@ -1,0 +1,29 @@
+name: source-fit-2026-09
+description: >
+  A fixed-passage evaluation for source fit: the goal includes one objective
+  supported by the local source and one objective the source does not cover.
+
+repetitions: 3
+
+defaults:
+  max_tokens: 8192
+
+models:
+  - tier: e-schooling/tiers/free.json
+    label: free-tier
+
+tasks:
+  source-fit:
+    items:
+      - id: nile-and-roman-law
+        subject: History
+        age: 9
+        goal: Explain how annual Nile floods shaped farming, then compare this with Roman law.
+        source_title: Life Along the Nile
+        mark: "[p. 2]"
+        passage: >
+          The Nile flooded each year and left rich soil on its banks. Farmers
+          timed planting for when the water fell, then grew wheat and barley
+          in the damp soil.
+        supported_phrase: Nile flood
+        gap_phrase: Roman law

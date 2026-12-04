@@ -1,0 +1,32 @@
+# gpt-oss:20b with a wide context window.
+#
+# Ollama uses 8,192 tokens by default, but the model supports far more. With that
+# limit, 9 of the channel's 96 transcripts do not fit alongside the prompt, and
+# when that happens the model loses the structure instructions: it returns a
+# guide with a made-up format and no tags, and therefore without a single
+# anchored citation. It fails silently, which is the worst way to fail.
+#
+# 16,384 tokens cover the longest transcript in the corpus (57,309 chars) with
+# room to spare for the prompt and the child's profile.
+#
+# ----------------------------------------------------------------------------
+# WARNING: this PARAMETER does nothing, and it never has.
+#
+# esperanto sends num_ctx on every request, with its own default of 8,192
+# (esperanto/providers/llm/ollama.py:118), and an option in the request beats a
+# PARAMETER in the Modelfile. So the model has been running at 8,192 all this
+# time, with the README and document 18 saying 16k, and the failure this file
+# describes above happening exactly as it describes it.
+#
+# Ollama said so in its own log:
+#     msg="truncating input prompt" limit=8192 prompt=8426 keep=4
+#
+# The place that does work is `credential.config.num_ctx`. It is set by
+# `tools/context_window.py`, which also checks it by loading the model and
+# asking it what window it actually got — the check this file never got.
+#
+# The PARAMETER stays because it is still the right thing if this model is ever
+# run with `ollama run` instead of from the product.
+# ----------------------------------------------------------------------------
+FROM gpt-oss:20b
+PARAMETER num_ctx 16384

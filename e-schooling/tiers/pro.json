@@ -1,0 +1,25 @@
+{
+  "tier": "pro",
+  "description": "Hosted frontier: GPT-5.6 Sol on Azure OpenAI in the EU Data Zone, through the native azure provider (Artificial Analysis index 47; OpenAI list price $4 promotional / $20 per million input / output tokens, Azure price unverified). Processing stays in European regions and the data is not used for training. Quality alternative: Claude Opus 5 through the native anthropic provider (index 51, $5 / $25), with no first-party EU residency and no reasoning control on that path; document 25 shows the preset for it. Reasoning is set low inside the 8,192-token budget by analogy with the medium tier. Recommended by document 21 section 7.2 and not yet measured on eSchooling's own tasks.",
+  "provider": "hosted",
+  "credential": {
+    "provider": "azure",
+    "endpoint": "<fill in your Azure OpenAI resource endpoint, from the Azure portal>",
+    "api_version": "<fill in the Azure OpenAI API version your deployment supports>",
+    "key_env": "AZURE_OPENAI_API_KEY",
+    "where": "https://portal.azure.com/#view/Microsoft_Azure_ProjectOxford/CognitiveServicesHub/~/OpenAI"
+  },
+  "evidence": "e-schooling/21-model-landscape-2026-09.md",
+  "data_leaves_the_machine": [
+    "The input of every document: excerpts of the family's sources (up to 20,000 characters for a guide, a story or a quiz), whole transcripts for a family lesson, and the passages found for a question.",
+    "The student profile block: age, language, learner description and interests. Never a child's name or access link, which models.py refuses to send.",
+    "The questions an adult types in Ask, which become search terms and a grounded answer.",
+    "The prompts, and every document the model writes back.",
+    "All of it goes to Microsoft's Azure OpenAI service, processed in an EU Data Zone; it is not used for training, and abuse monitoring applies unless Microsoft approves an application to modify it (document 21 section 7.2). Embeddings are not part of this tier and stay where ESCHOOLING_EMBED_URL puts them."
+  ],
+  "default": "<fill in your Azure deployment name for GPT-5.6 Sol, created in an EU Data Zone Standard region>",
+  "params": {
+    "reasoning": "low",
+    "max_tokens": 8192
+  }
+}
